@@ -1,0 +1,243 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Guess API Tester</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+            padding: 24px;
+            background: #f7f9fb;
+            color: #111;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(20,30,60,0.08);
+            padding: 20px;
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin: 0 0 12px 0;
+            font-size: 20px;
+        }
+
+        label {
+            display: block;
+            margin-top: 12px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px 10px;
+            margin-top: 6px;
+            border-radius: 6px;
+            border: 1px solid #e0e6ef;
+            box-sizing: border-box;
+        }
+
+        .row {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .small {
+            width: 160px;
+        }
+
+        button {
+            margin-top: 14px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            border: 0;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+            button:active {
+                transform: translateY(1px);
+            }
+
+        pre {
+            background: #0f1724;
+            color: #dbeafe;
+            padding: 12px;
+            border-radius: 8px;
+            overflow: auto;
+        }
+
+        .result {
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .status-200 {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #bbf7d0;
+        }
+
+        .status-400 {
+            background: #fff7ed;
+            color: #92400e;
+            border: 1px solid #ffd8a8;
+        }
+
+        .status-401 {
+            background: #fff1f2;
+            color: #7f1d1d;
+            border: 1px solid #ffb4c4;
+        }
+
+        .status-404 {
+            background: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+        }
+
+        .info {
+            font-size: 13px;
+            color: #475569;
+            margin-top: 8px;
+        }
+
+        .footer {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Guess API Tester</h1>
+
+        <label>
+            Base URL
+            <input id="baseUrl" type="text" value="" placeholder="Leave empty for same origin (e.g. https://localhost:5001)" />
+        </label>
+
+        <div class="row">
+            <div style="flex:1;">
+                <label>
+                    Guess (number)
+                    <input id="guess" type="number" value="7" />
+                </label>
+            </div>
+
+            <div class="small">
+                <label>
+                    Secret Key
+                    <input id="secret" type="text" value="letmein" />
+                </label>
+            </div>
+        </div>
+
+        <div class="row">
+            <button id="sendBtn">Send request</button>
+            <button id="curlBtn" style="background:#10b981">Show curl</button>
+            <button id="clearBtn" style="background:#ef4444">Clear</button>
+        </div>
+
+        <div id="output" class="result info" style="display:none"></div>
+
+        <div style="margin-top:12px;">
+            <strong>Response</strong>
+            <pre id="raw">—</pre>
+        </div>
+
+        <div class="footer">
+            Notes: The page issues a GET to <code>/guess?guess=...</code> and adds header <code>X-Secret-Key</code>. If your API runs on a different port or uses HTTP vs HTTPS, set the Base URL above. If the API and this page are on different origins, make sure CORS allows the request and exposes the response.
+        </div>
+    </div>
+
+    <script>
+        const sendBtn = document.getElementById('sendBtn');
+        const curlBtn = document.getElementById('curlBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const baseUrlInput = document.getElementById('baseUrl');
+        const guessInput = document.getElementById('guess');
+        const secretInput = document.getElementById('secret');
+        const output = document.getElementById('output');
+        const raw = document.getElementById('raw');
+
+        function buildUrl() {
+            const base = baseUrlInput.value.trim();
+            const origin = base || window.location.origin;
+            const guess = encodeURIComponent(guessInput.value);
+            return `${origin.replace(/\/$/, '')}/guess?guess=${guess}`;
+        }
+
+        sendBtn.addEventListener('click', async () => {
+            output.style.display = 'none';
+            raw.textContent = 'Waiting for response...';
+
+            const url = buildUrl();
+            const secret = secretInput.value;
+
+            try {
+                const resp = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'X-Secret-Key': secret
+                    }
+                });
+
+                const text = await resp.text();
+                raw.textContent = `Status: ${resp.status} ${resp.statusText}\n\n${text}`;
+
+                output.className = 'result';
+                if (resp.status === 200) {
+                    output.classList.add('status-200');
+                    output.textContent = '✅ Correct! (200)';
+                } else if (resp.status === 400) {
+                    output.classList.add('status-400');
+                    output.textContent = '❌ Wrong number (400)';
+                } else if (resp.status === 401) {
+                    output.classList.add('status-401');
+                    output.textContent = '🔒 Unauthorized (401) — missing/invalid X-Secret-Key';
+                } else if (resp.status === 404) {
+                    output.classList.add('status-404');
+                    output.textContent = '🔎 Not Found (404) — check that path is /guess';
+                } else {
+                    output.textContent = `Response status: ${resp.status}`;
+                }
+                output.style.display = 'block';
+            } catch (err) {
+                raw.textContent = 'Network or CORS error: ' + (err && err.message ? err.message : String(err));
+                output.style.display = 'none';
+            }
+        });
+
+        curlBtn.addEventListener('click', () => {
+            const url = buildUrl();
+            const secret = secretInput.value;
+            const curl = `curl -i -H "X-Secret-Key: ${secret}" "${url}"`;
+            raw.textContent = curl;
+        });
+
+        clearBtn.addEventListener('click', () => {
+            raw.textContent = '—';
+            output.style.display = 'none';
+        });
+
+        // If you want to auto-fill base URL for localhost common ports:
+        (function tryAutofill() {
+            if (!baseUrlInput.value) {
+                // common HTTPS dev ports
+                baseUrlInput.value = `${window.location.protocol}//${window.location.hostname}${window.location.port ? ':' + window.location.port : ''}`;
+            }
+        })();
+    </script>
+</body>
+</html>
